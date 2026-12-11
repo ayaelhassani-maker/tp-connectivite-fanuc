@@ -1,0 +1,130 @@
+PROGRAM cli_etat
+%COMMENT = 'Client C2 PC 5000'
+%STACKSIZE = 4000
+%NOLOCKGROUP
+%NOPAUSE = ERROR + COMMAND + TPENABLE
+%ENVIRONMENT uif
+%ENVIRONMENT sysdef
+%ENVIRONMENT memo
+%ENVIRONMENT kclop
+%ENVIRONMENT bynam
+%ENVIRONMENT fdev
+%ENVIRONMENT flbt
+%ENVIRONMENT strng
+%INCLUDE klevccdf
+%INCLUDE klevkeys
+%INCLUDE klevkmsk
+
+-- Robot client (etape 4, Q28) : se connecte par la balise client C2:
+-- au serveur d'echo Python de la section 1.7 (PC, port 5000), envoie
+-- NB messages d'etat 'ETAT n j1 .. j6', un par seconde, et lit l'echo.
+CONST
+  LF_C = 10
+  NB = 10
+VAR
+  fich   : FILE
+  statut : INTEGER
+  entree : INTEGER
+  n      : INTEGER
+  k      : INTEGER
+  ok     : BOOLEAN
+  fini   : BOOLEAN
+  rep    : STRING[200]
+  ligne  : STRING[126]
+  c      : STRING[1]
+  t      : STRING[16]
+  ang    : ARRAY[6] OF REAL
+  jp     : JOINTPOS
+
+ROUTINE sans_blanc(s : STRING)
+VAR
+  fini : BOOLEAN
+BEGIN
+  fini = FALSE
+  WHILE NOT fini DO
+    IF STR_LEN(s) = 0 THEN
+      fini = TRUE
+    ELSE
+      IF SUB_STR(s, 1, 1) = ' ' THEN
+        s = SUB_STR(s, 2, STR_LEN(s) - 1)
+      ELSE
+        fini = TRUE
+      ENDIF
+    ENDIF
+  ENDWHILE
+END sans_blanc
+
+ROUTINE ajout(x : REAL)
+BEGIN
+  CNV_REAL_STR(x, 1, 2, t)
+  sans_blanc(t)
+  IF SUB_STR(t, 1, 1) = '.' THEN
+    t = '0' + t
+  ENDIF
+  IF STR_LEN(t) > 1 THEN
+    IF SUB_STR(t, 1, 2) = '-.' THEN
+      t = '-0' + SUB_STR(t, 2, STR_LEN(t) - 1)
+    ENDIF
+  ENDIF
+  rep = rep + ' ' + t
+END ajout
+
+ROUTINE ajout_ent(v : INTEGER)
+BEGIN
+  CNV_INT_STR(v, 1, 10, t)
+  sans_blanc(t)
+  rep = rep + ' ' + t
+END ajout_ent
+
+BEGIN
+  SET_FILE_ATR(fich, ATR_IA)
+  SET_VAR(entree, '*SYSTEM*', '$HOSTC_CFG[2].$SERVER_PORT', 5000, statut)
+  WRITE('Client : connexion par C2: au port 5000', CR)
+  MSG_CONNECT('C2:', statut)
+  WRITE('Client : MSG_CONNECT statut ', statut, CR)
+  IF statut = 0 THEN
+    OPEN FILE fich ('RW', 'C2:')
+    ok = (IO_STATUS(fich) = 0)
+    n = 0
+    WHILE ok AND (n < NB) DO
+      n = n + 1
+      jp = CURJPOS(0, 0, 1)
+      CNV_JPOS_REL(jp, ang, statut)
+      rep = 'ETAT'
+      ajout_ent(n)
+      FOR k = 1 TO 6 DO
+        ajout(ang[k])
+      ENDFOR
+      rep = rep + CHR(LF_C)
+      WRITE fich (rep)
+      IF IO_STATUS(fich) <> 0 THEN
+        ok = FALSE
+      ENDIF
+      -- lecture de l'echo renvoye par le serveur, jusqu'au LF
+      ligne = ''
+      fini = NOT ok
+      WHILE NOT fini DO
+        READ fich (c::1)
+        IF IO_STATUS(fich) <> 0 THEN
+          ok = FALSE
+          fini = TRUE
+        ELSE
+          IF c = CHR(LF_C) THEN
+            fini = TRUE
+          ELSE
+            ligne = ligne + c
+          ENDIF
+        ENDIF
+      ENDWHILE
+      IF ok THEN
+        WRITE('Echo ', n::1, ' : ', ligne, CR)
+        DELAY 1000
+      ELSE
+        WRITE('Client : connexion perdue au message ', n::1, CR)
+      ENDIF
+    ENDWHILE
+    CLOSE FILE fich
+  ENDIF
+  MSG_DISCO('C2:', statut)
+  WRITE('Client : termine', CR)
+END cli_etat

@@ -1,0 +1,86 @@
+PROGRAM srv_echo
+%COMMENT = 'Echo TCP S3 59002'
+%STACKSIZE = 4000
+%NOLOCKGROUP
+%NOPAUSE = ERROR + COMMAND + TPENABLE
+%ENVIRONMENT uif
+%ENVIRONMENT sysdef
+%ENVIRONMENT memo
+%ENVIRONMENT kclop
+%ENVIRONMENT bynam
+%ENVIRONMENT fdev
+%ENVIRONMENT flbt
+%INCLUDE klevccdf
+%INCLUDE klevkeys
+%INCLUDE klevkmsk
+
+-- Serveur d'echo ligne par ligne sur la balise S3: (port 59002)
+-- Protocole : une ligne terminee par LF (10). Reponse : 'ECHO <ligne>'.
+-- 'stop' : reponse 'BYE' puis arret du serveur.
+CONST
+  LF_C = 10
+  CR_C = 13
+VAR
+  fich   : FILE
+  statut : INTEGER
+  entree : INTEGER
+  c      : STRING[1]
+  ligne  : STRING[126]
+  ouvert : BOOLEAN
+  arret  : BOOLEAN
+  nb_msg : INTEGER
+
+BEGIN
+  SET_FILE_ATR(fich, ATR_IA)
+  SET_VAR(entree, '*SYSTEM*', '$HOSTS_CFG[3].$SERVER_PORT', 59002, statut)
+  arret = FALSE
+  WHILE NOT arret DO
+    WRITE('Attente client sur S3: 59002', CR)
+    MSG_CONNECT('S3:', statut)
+    IF statut <> 0 THEN
+      WRITE('MSG_CONNECT erreur ', statut, CR)
+      MSG_DISCO('S3:', statut)
+      DELAY 2000
+    ELSE
+      OPEN FILE fich ('RW', 'S3:')
+      statut = IO_STATUS(fich)
+      IF statut <> 0 THEN
+        WRITE('OPEN FILE erreur ', statut, CR)
+      ELSE
+        WRITE('Client connecte', CR)
+        ouvert = TRUE
+        ligne = ''
+        nb_msg = 0
+        WHILE ouvert DO
+          READ fich (c::1)
+          statut = IO_STATUS(fich)
+          IF statut <> 0 THEN
+            WRITE('Connexion fermee, statut ', statut, CR)
+            ouvert = FALSE
+          ELSE
+            IF (c = CHR(LF_C)) OR (c = '') THEN
+              nb_msg = nb_msg + 1
+              WRITE('Recu ', nb_msg, ' : ', ligne, CR)
+              IF ligne = 'stop' THEN
+                WRITE fich ('BYE', CHR(LF_C))
+                ouvert = FALSE
+                arret = TRUE
+              ELSE
+                WRITE fich ('ECHO ', ligne, CHR(LF_C))
+              ENDIF
+              ligne = ''
+            ELSE
+              IF (c <> CHR(CR_C)) AND (STR_LEN(ligne) < 120) THEN
+                ligne = ligne + c
+              ENDIF
+            ENDIF
+          ENDIF
+        ENDWHILE
+        CLOSE FILE fich
+      ENDIF
+      MSG_DISCO('S3:', statut)
+      WRITE('Client deconnecte', CR)
+    ENDIF
+  ENDWHILE
+  WRITE('Serveur arrete', CR)
+END srv_echo

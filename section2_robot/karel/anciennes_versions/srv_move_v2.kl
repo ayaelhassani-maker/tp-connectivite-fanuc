@@ -1,0 +1,460 @@
+PROGRAM srv_move
+%COMMENT = 'Cmd TCP S3 v2'
+%STACKSIZE = 4000
+%NOLOCKGROUP
+%NOPAUSE = ERROR + COMMAND + TPENABLE
+%ENVIRONMENT uif
+%ENVIRONMENT sysdef
+%ENVIRONMENT memo
+%ENVIRONMENT kclop
+%ENVIRONMENT bynam
+%ENVIRONMENT fdev
+%ENVIRONMENT flbt
+%ENVIRONMENT regope
+%ENVIRONMENT strng
+%INCLUDE klevccdf
+%INCLUDE klevkeys
+%INCLUDE klevkmsk
+
+-- Serveur de commande du robot sur S3: (port 59002) - version 2
+-- Requetes : <id> POS | POSC | MOVJ a1..a6 | JREL axe delta | MOVL x y z w p r
+--            | SPEED pct | BYE | STOP
+-- Reponses : <id> OK valeurs | <id> ERR code texte, en un seul WRITE
+-- Mouvements : MOVE_PR (J PR[1] R[1]% FINE) et MOVE_PL (L PR[2] R[2]mm/sec FINE)
+CONST
+  LF_C = 10
+  CR_C = 13
+  MARGE = 1.0
+VAR
+  fich     : FILE
+  statut   : INTEGER
+  entree   : INTEGER
+  c        : STRING[1]
+  ligne    : STRING[126]
+  rep      : STRING[126]
+  ident    : STRING[16]
+  cmd      : STRING[16]
+  tok      : STRING[32]
+  t        : STRING[16]
+  p        : INTEGER
+  i        : INTEGER
+  code     : INTEGER
+  axe      : INTEGER
+  idx      : INTEGER
+  vit      : INTEGER
+  n_v      : INTEGER
+  err_code : INTEGER
+  ouvert   : BOOLEAN
+  arret    : BOOLEAN
+  valide   : BOOLEAN
+  val      : REAL
+  v6       : ARRAY[6] OF REAL
+  ang      : ARRAY[6] OF REAL
+  cib      : ARRAY[6] OF REAL
+  bmin     : ARRAY[6] OF REAL
+  bmax     : ARRAY[6] OF REAL
+  jp       : JOINTPOS
+  pc       : XYZWPREXT
+
+-- extrait le mot suivant de src a partir de la position p
+ROUTINE jeton(src : STRING; p : INTEGER; tok : STRING)
+VAR
+  n    : INTEGER
+  fini : BOOLEAN
+BEGIN
+  tok = ''
+  n = STR_LEN(src)
+  fini = FALSE
+  WHILE NOT fini DO
+    IF p > n THEN
+      fini = TRUE
+    ELSE
+      IF SUB_STR(src, p, 1) = ' ' THEN
+        p = p + 1
+      ELSE
+        fini = TRUE
+      ENDIF
+    ENDIF
+  ENDWHILE
+  fini = FALSE
+  WHILE NOT fini DO
+    IF p > n THEN
+      fini = TRUE
+    ELSE
+      IF SUB_STR(src, p, 1) = ' ' THEN
+        fini = TRUE
+      ELSE
+        tok = tok + SUB_STR(src, p, 1)
+        p = p + 1
+      ENDIF
+    ENDIF
+  ENDWHILE
+END jeton
+
+-- enleve les espaces en tete de s
+ROUTINE sans_blanc(s : STRING)
+VAR
+  fini : BOOLEAN
+BEGIN
+  fini = FALSE
+  WHILE NOT fini DO
+    IF STR_LEN(s) = 0 THEN
+      fini = TRUE
+    ELSE
+      IF SUB_STR(s, 1, 1) = ' ' THEN
+        s = SUB_STR(s, 2, STR_LEN(s) - 1)
+      ELSE
+        fini = TRUE
+      ENDIF
+    ENDIF
+  ENDWHILE
+END sans_blanc
+
+-- ajoute ' valeur' a rep, avec un zero devant (0.08 et non .08)
+ROUTINE ajout(x : REAL)
+BEGIN
+  CNV_REAL_STR(x, 1, 2, t)
+  sans_blanc(t)
+  IF SUB_STR(t, 1, 1) = '.' THEN
+    t = '0' + t
+  ENDIF
+  IF STR_LEN(t) > 1 THEN
+    IF SUB_STR(t, 1, 2) = '-.' THEN
+      t = '-0' + SUB_STR(t, 2, STR_LEN(t) - 1)
+    ENDIF
+  ENDIF
+  rep = rep + ' ' + t
+END ajout
+
+-- envoie rep et la fin de ligne en une seule ecriture
+ROUTINE envoyer
+BEGIN
+  rep = rep + CHR(LF_C)
+  WRITE fich (rep)
+END envoyer
+
+ROUTINE erreur(txt : STRING)
+BEGIN
+  rep = ident + ' ERR ' + txt
+  envoyer
+END erreur
+
+-- position articulaire actuelle dans ang
+ROUTINE lire_pos
+BEGIN
+  jp = CURJPOS(0, 0, 1)
+  CNV_JPOS_REL(jp, ang, statut)
+END lire_pos
+
+-- lit six nombres a la suite dans v6
+ROUTINE lire_six
+VAR
+  k : INTEGER
+BEGIN
+  valide = TRUE
+  FOR k = 1 TO 6 DO
+    jeton(ligne, p, tok)
+    IF tok = '' THEN
+      valide = FALSE
+    ELSE
+      CNV_STR_REAL(tok, val)
+      IF UNINIT(val) THEN
+        valide = FALSE
+      ELSE
+        v6[k] = val
+      ENDIF
+    ENDIF
+  ENDFOR
+END lire_six
+
+ROUTINE repondre_ok
+VAR
+  k : INTEGER
+BEGIN
+  lire_pos
+  rep = ident + ' OK'
+  FOR k = 1 TO 6 DO
+    ajout(ang[k])
+  ENDFOR
+  envoyer
+END repondre_ok
+
+ROUTINE repondre_okc
+BEGIN
+  pc = CURPOS(0, 0, 1)
+  rep = ident + ' OK'
+  ajout(pc.x)
+  ajout(pc.y)
+  ajout(pc.z)
+  ajout(pc.w)
+  ajout(pc.p)
+  ajout(pc.r)
+  envoyer
+END repondre_okc
+
+-- R[1] : vitesse articulaire (%), R[2] : vitesse lineaire (mm/s)
+ROUTINE regler_vitesse
+BEGIN
+  SET_INT_REG(1, vit, statut)
+  SET_INT_REG(2, vit * 5, statut)
+END regler_vitesse
+
+-- mouvement articulaire vers cib
+ROUTINE bouger_j
+VAR
+  k : INTEGER
+BEGIN
+  err_code = 0
+  FOR k = 1 TO 6 DO
+    IF (cib[k] < bmin[k] + MARGE) OR (cib[k] > bmax[k] - MARGE) THEN
+      err_code = 3
+      axe = k
+    ENDIF
+  ENDFOR
+  IF err_code = 0 THEN
+    CNV_REL_JPOS(cib, jp, statut)
+    IF statut <> 0 THEN
+      err_code = 4
+    ELSE
+      IF NOT J_IN_RANGE(jp) THEN
+        err_code = 3
+        axe = 0
+      ELSE
+        SET_JPOS_REG(1, jp, statut, 1)
+        IF statut <> 0 THEN
+          err_code = 4
+        ELSE
+          WRITE('Mouvement articulaire...', CR)
+          CALL_PROG('MOVE_PR', idx)
+        ENDIF
+      ENDIF
+    ENDIF
+  ENDIF
+END bouger_j
+
+-- mouvement lineaire vers x y z w p r (v6), configuration actuelle conservee
+ROUTINE bouger_l
+BEGIN
+  err_code = 0
+  pc = CURPOS(0, 0, 1)
+  pc.x = v6[1]
+  pc.y = v6[2]
+  pc.z = v6[3]
+  pc.w = v6[4]
+  pc.p = v6[5]
+  pc.r = v6[6]
+  IF NOT IN_RANGE(pc) THEN
+    err_code = 5
+  ELSE
+    SET_POS_REG(2, pc, statut, 1)
+    IF statut <> 0 THEN
+      err_code = 4
+    ELSE
+      WRITE('Mouvement lineaire...', CR)
+      CALL_PROG('MOVE_PL', idx)
+    ENDIF
+  ENDIF
+END bouger_l
+
+-- traite une ligne recue
+ROUTINE traiter
+BEGIN
+  p = 1
+  jeton(ligne, p, ident)
+  jeton(ligne, p, cmd)
+  WRITE('Recu : ', ligne, CR)
+  err_code = 0
+  code = 0
+  IF cmd = 'POS' THEN
+    code = 1
+  ENDIF
+  IF cmd = 'MOVJ' THEN
+    code = 2
+  ENDIF
+  IF cmd = 'JREL' THEN
+    code = 3
+  ENDIF
+  IF cmd = 'BYE' THEN
+    code = 4
+  ENDIF
+  IF cmd = 'STOP' THEN
+    code = 5
+  ENDIF
+  IF cmd = 'POSC' THEN
+    code = 6
+  ENDIF
+  IF cmd = 'MOVL' THEN
+    code = 7
+  ENDIF
+  IF cmd = 'SPEED' THEN
+    code = 8
+  ENDIF
+  SELECT code OF
+    CASE(1):
+      repondre_ok
+    CASE(2):
+      lire_six
+      IF NOT valide THEN
+        erreur('1 SYNTAXE : MOVJ a1 a2 a3 a4 a5 a6')
+      ELSE
+        FOR i = 1 TO 6 DO
+          cib[i] = v6[i]
+        ENDFOR
+        bouger_j
+        IF err_code = 0 THEN
+          repondre_ok
+        ENDIF
+      ENDIF
+    CASE(3):
+      jeton(ligne, p, tok)
+      valide = (tok <> '')
+      IF valide THEN
+        CNV_STR_INT(tok, axe)
+        valide = NOT UNINIT(axe)
+      ENDIF
+      jeton(ligne, p, tok)
+      IF tok = '' THEN
+        valide = FALSE
+      ELSE
+        CNV_STR_REAL(tok, val)
+        IF UNINIT(val) THEN
+          valide = FALSE
+        ENDIF
+      ENDIF
+      IF NOT valide THEN
+        erreur('1 SYNTAXE : JREL axe delta')
+      ELSE
+        IF (axe < 1) OR (axe > 6) THEN
+          erreur('2 AXE INVALIDE')
+        ELSE
+          lire_pos
+          FOR i = 1 TO 6 DO
+            cib[i] = ang[i]
+          ENDFOR
+          cib[axe] = cib[axe] + val
+          bouger_j
+          IF err_code = 0 THEN
+            repondre_ok
+          ENDIF
+        ENDIF
+      ENDIF
+    CASE(4):
+      rep = ident + ' OK BYE'
+      envoyer
+      ouvert = FALSE
+    CASE(5):
+      rep = ident + ' OK STOP'
+      envoyer
+      ouvert = FALSE
+      arret = TRUE
+    CASE(6):
+      repondre_okc
+    CASE(7):
+      lire_six
+      IF NOT valide THEN
+        erreur('1 SYNTAXE : MOVL x y z w p r')
+      ELSE
+        bouger_l
+        IF err_code = 0 THEN
+          repondre_okc
+        ENDIF
+      ENDIF
+    CASE(8):
+      jeton(ligne, p, tok)
+      valide = (tok <> '')
+      IF valide THEN
+        CNV_STR_INT(tok, n_v)
+        valide = NOT UNINIT(n_v)
+      ENDIF
+      IF NOT valide THEN
+        erreur('1 SYNTAXE : SPEED pourcentage')
+      ELSE
+        IF (n_v < 1) OR (n_v > 100) THEN
+          erreur('6 VITESSE INVALIDE (1 a 100)')
+        ELSE
+          vit = n_v
+          regler_vitesse
+          CNV_INT_STR(vit, 1, 10, t)
+          sans_blanc(t)
+          rep = ident + ' OK SPEED ' + t
+          envoyer
+        ENDIF
+      ENDIF
+    ELSE:
+      erreur('1 COMMANDE INCONNUE')
+  ENDSELECT
+  IF err_code = 3 THEN
+    IF axe = 0 THEN
+      erreur('3 HORS LIMITES')
+    ELSE
+      CNV_INT_STR(axe, 1, 10, t)
+      sans_blanc(t)
+      rep = ident + ' ERR 3 HORS LIMITES J' + t
+      envoyer
+    ENDIF
+  ENDIF
+  IF err_code = 4 THEN
+    erreur('4 REGISTRE DE POSITION')
+  ENDIF
+  IF err_code = 5 THEN
+    erreur('5 HORS D ATTEINTE')
+  ENDIF
+  err_code = 0
+END traiter
+
+BEGIN
+  SET_FILE_ATR(fich, ATR_IA)
+  SET_VAR(entree, '*SYSTEM*', '$HOSTS_CFG[3].$SERVER_PORT', 59002, statut)
+  FOR i = 1 TO 6 DO
+    bmin[i] = $PARAM_GROUP[1].$LOWERLIMS[i]
+    bmax[i] = $PARAM_GROUP[1].$UPPERLIMS[i]
+    WRITE('J', i::1, ' : ', bmin[i]::8::1, ' a ', bmax[i]::8::1, CR)
+  ENDFOR
+  vit = 20
+  regler_vitesse
+  WRITE('Vitesse : ', vit::1, ' %', CR)
+  err_code = 0
+  arret = FALSE
+  WHILE NOT arret DO
+    WRITE('Attente client sur S3: 59002', CR)
+    MSG_CONNECT('S3:', statut)
+    IF statut <> 0 THEN
+      WRITE('MSG_CONNECT erreur ', statut, CR)
+      MSG_DISCO('S3:', statut)
+      DELAY 2000
+    ELSE
+      OPEN FILE fich ('RW', 'S3:')
+      statut = IO_STATUS(fich)
+      IF statut <> 0 THEN
+        WRITE('OPEN FILE erreur ', statut, CR)
+      ELSE
+        WRITE('Client connecte', CR)
+        ouvert = TRUE
+        ligne = ''
+        WHILE ouvert DO
+          READ fich (c::1)
+          statut = IO_STATUS(fich)
+          IF statut <> 0 THEN
+            WRITE('Connexion fermee, statut ', statut, CR)
+            ouvert = FALSE
+          ELSE
+            IF (c = CHR(LF_C)) OR (c = '') THEN
+              IF ligne <> '' THEN
+                traiter
+              ENDIF
+              ligne = ''
+            ELSE
+              IF (c <> CHR(CR_C)) AND (STR_LEN(ligne) < 120) THEN
+                ligne = ligne + c
+              ENDIF
+            ENDIF
+          ENDIF
+        ENDWHILE
+        CLOSE FILE fich
+      ENDIF
+      MSG_DISCO('S3:', statut)
+      WRITE('Client deconnecte', CR)
+    ENDIF
+  ENDWHILE
+  WRITE('Serveur arrete', CR)
+END srv_move

@@ -1,0 +1,128 @@
+PROGRAM srv_mes
+%COMMENT = 'Mesures S4 59003'
+%STACKSIZE = 4000
+%NOLOCKGROUP
+%NOPAUSE = ERROR + COMMAND + TPENABLE
+%NOBUSYLAMP
+%ENVIRONMENT uif
+%ENVIRONMENT sysdef
+%ENVIRONMENT memo
+%ENVIRONMENT kclop
+%ENVIRONMENT bynam
+%ENVIRONMENT fdev
+%ENVIRONMENT flbt
+%ENVIRONMENT strng
+%INCLUDE klevccdf
+%INCLUDE klevkeys
+%INCLUDE klevkmsk
+
+-- Tache de mesure (etape 4) : envoie l'etat du robot toutes les PERIODE ms
+-- sur la balise serveur S4: (port 59003), une ligne ASCII par mesure :
+--   MES n t_ms j1 j2 j3 j4 j5 j6 x y z w p r
+-- %NOLOCKGROUP : la tache lit les positions mais ne prend jamais le controle
+-- du mouvement, qui reste au serveur de commande SRV_MOVE.
+CONST
+  LF_C = 10
+  PERIODE = 100
+VAR
+  fich   : FILE
+  statut : INTEGER
+  entree : INTEGER
+  n      : INTEGER
+  k      : INTEGER
+  ouvert : BOOLEAN
+  rep    : STRING[200]
+  t      : STRING[16]
+  ang    : ARRAY[6] OF REAL
+  jp     : JOINTPOS
+  pc     : XYZWPREXT
+
+ROUTINE sans_blanc(s : STRING)
+VAR
+  fini : BOOLEAN
+BEGIN
+  fini = FALSE
+  WHILE NOT fini DO
+    IF STR_LEN(s) = 0 THEN
+      fini = TRUE
+    ELSE
+      IF SUB_STR(s, 1, 1) = ' ' THEN
+        s = SUB_STR(s, 2, STR_LEN(s) - 1)
+      ELSE
+        fini = TRUE
+      ENDIF
+    ENDIF
+  ENDWHILE
+END sans_blanc
+
+ROUTINE ajout(x : REAL)
+BEGIN
+  CNV_REAL_STR(x, 1, 2, t)
+  sans_blanc(t)
+  IF SUB_STR(t, 1, 1) = '.' THEN
+    t = '0' + t
+  ENDIF
+  IF STR_LEN(t) > 1 THEN
+    IF SUB_STR(t, 1, 2) = '-.' THEN
+      t = '-0' + SUB_STR(t, 2, STR_LEN(t) - 1)
+    ENDIF
+  ENDIF
+  rep = rep + ' ' + t
+END ajout
+
+ROUTINE ajout_ent(v : INTEGER)
+BEGIN
+  CNV_INT_STR(v, 1, 10, t)
+  sans_blanc(t)
+  rep = rep + ' ' + t
+END ajout_ent
+
+BEGIN
+  SET_FILE_ATR(fich, ATR_IA)
+  SET_VAR(entree, '*SYSTEM*', '$HOSTS_CFG[4].$SERVER_PORT', 59003, statut)
+  WHILE TRUE DO
+    WRITE('Mesures : attente client sur S4: 59003', CR)
+    MSG_CONNECT('S4:', statut)
+    IF statut <> 0 THEN
+      WRITE('Mesures : MSG_CONNECT erreur ', statut, CR)
+      MSG_DISCO('S4:', statut)
+      DELAY 2000
+    ELSE
+      OPEN FILE fich ('RW', 'S4:')
+      ouvert = (IO_STATUS(fich) = 0)
+      IF ouvert THEN
+        WRITE('Mesures : client connecte', CR)
+      ENDIF
+      n = 0
+      WHILE ouvert DO
+        n = n + 1
+        jp = CURJPOS(0, 0, 1)
+        CNV_JPOS_REL(jp, ang, statut)
+        pc = CURPOS(0, 0, 1)
+        rep = 'MES'
+        ajout_ent(n)
+        ajout_ent(($FAST_CLOCK))
+        FOR k = 1 TO 6 DO
+          ajout(ang[k])
+        ENDFOR
+        ajout(pc.x)
+        ajout(pc.y)
+        ajout(pc.z)
+        ajout(pc.w)
+        ajout(pc.p)
+        ajout(pc.r)
+        rep = rep + CHR(LF_C)
+        WRITE fich (rep)
+        statut = IO_STATUS(fich)
+        IF statut <> 0 THEN
+          WRITE('Mesures : client parti, statut ', statut, ', ', n, ' messages', CR)
+          ouvert = FALSE
+        ELSE
+          DELAY PERIODE
+        ENDIF
+      ENDWHILE
+      CLOSE FILE fich
+      MSG_DISCO('S4:', statut)
+    ENDIF
+  ENDWHILE
+END srv_mes

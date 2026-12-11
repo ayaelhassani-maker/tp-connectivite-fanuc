@@ -1,0 +1,275 @@
+PROGRAM srv_move
+%COMMENT = 'Cmd TCP S3 59002'
+%STACKSIZE = 4000
+%NOLOCKGROUP
+%NOPAUSE = ERROR + COMMAND + TPENABLE
+%ENVIRONMENT uif
+%ENVIRONMENT sysdef
+%ENVIRONMENT memo
+%ENVIRONMENT kclop
+%ENVIRONMENT bynam
+%ENVIRONMENT fdev
+%ENVIRONMENT flbt
+%ENVIRONMENT regope
+%ENVIRONMENT strng
+%INCLUDE klevccdf
+%INCLUDE klevkeys
+%INCLUDE klevkmsk
+
+-- Serveur de commande articulaire sur S3: (port 59002)
+-- Requete : <id> POS | <id> MOVJ a1..a6 | <id> JREL axe delta | <id> BYE | <id> STOP
+-- Reponse : <id> OK j1..j6 | <id> ERR code texte
+-- Le mouvement est fait par le programme TP MOVE_PR (J PR[1] 20% FINE).
+CONST
+  LF_C = 10
+  CR_C = 13
+  MARGE = 1.0
+VAR
+  fich     : FILE
+  statut   : INTEGER
+  entree   : INTEGER
+  c        : STRING[1]
+  ligne    : STRING[126]
+  ident    : STRING[16]
+  cmd      : STRING[16]
+  tok      : STRING[32]
+  p        : INTEGER
+  i        : INTEGER
+  code     : INTEGER
+  axe      : INTEGER
+  idx      : INTEGER
+  err_code : INTEGER
+  ouvert   : BOOLEAN
+  arret    : BOOLEAN
+  valide   : BOOLEAN
+  val      : REAL
+  ang      : ARRAY[6] OF REAL
+  cib      : ARRAY[6] OF REAL
+  bmin     : ARRAY[6] OF REAL
+  bmax     : ARRAY[6] OF REAL
+  jp       : JOINTPOS
+
+-- extrait le mot suivant de src a partir de la position p
+ROUTINE jeton(src : STRING; p : INTEGER; tok : STRING)
+VAR
+  n    : INTEGER
+  fini : BOOLEAN
+BEGIN
+  tok = ''
+  n = STR_LEN(src)
+  fini = FALSE
+  WHILE NOT fini DO
+    IF p > n THEN
+      fini = TRUE
+    ELSE
+      IF SUB_STR(src, p, 1) = ' ' THEN
+        p = p + 1
+      ELSE
+        fini = TRUE
+      ENDIF
+    ENDIF
+  ENDWHILE
+  fini = FALSE
+  WHILE NOT fini DO
+    IF p > n THEN
+      fini = TRUE
+    ELSE
+      IF SUB_STR(src, p, 1) = ' ' THEN
+        fini = TRUE
+      ELSE
+        tok = tok + SUB_STR(src, p, 1)
+        p = p + 1
+      ENDIF
+    ENDIF
+  ENDWHILE
+END jeton
+
+-- lit la position articulaire actuelle dans ang
+ROUTINE lire_pos
+BEGIN
+  jp = CURJPOS(0, 0, 1)
+  CNV_JPOS_REL(jp, ang, statut)
+END lire_pos
+
+-- verifie cib, l'ecrit dans PR[1] et lance MOVE_PR
+ROUTINE bouger
+VAR
+  k : INTEGER
+BEGIN
+  err_code = 0
+  FOR k = 1 TO 6 DO
+    IF (cib[k] < bmin[k] + MARGE) OR (cib[k] > bmax[k] - MARGE) THEN
+      err_code = 3
+      axe = k
+    ENDIF
+  ENDFOR
+  IF err_code = 0 THEN
+    CNV_REL_JPOS(cib, jp, statut)
+    IF statut = 0 THEN
+      SET_JPOS_REG(1, jp, statut, 1)
+    ENDIF
+    IF statut <> 0 THEN
+      err_code = 4
+    ELSE
+      WRITE('Mouvement...', CR)
+      CALL_PROG('MOVE_PR', idx)
+    ENDIF
+  ENDIF
+END bouger
+
+-- reponse OK avec la position atteinte
+ROUTINE repondre_ok
+BEGIN
+  lire_pos
+  WRITE fich (ident, ' OK', ang[1]::9::2, ang[2]::9::2, ang[3]::9::2,
+              ang[4]::9::2, ang[5]::9::2, ang[6]::9::2, CHR(LF_C))
+END repondre_ok
+
+-- traite une ligne recue
+ROUTINE traiter
+BEGIN
+  p = 1
+  jeton(ligne, p, ident)
+  jeton(ligne, p, cmd)
+  WRITE('Recu : ', ligne, CR)
+  code = 0
+  IF cmd = 'POS' THEN
+    code = 1
+  ENDIF
+  IF cmd = 'MOVJ' THEN
+    code = 2
+  ENDIF
+  IF cmd = 'JREL' THEN
+    code = 3
+  ENDIF
+  IF cmd = 'BYE' THEN
+    code = 4
+  ENDIF
+  IF cmd = 'STOP' THEN
+    code = 5
+  ENDIF
+  SELECT code OF
+    CASE(1):
+      repondre_ok
+    CASE(2):
+      valide = TRUE
+      FOR i = 1 TO 6 DO
+        jeton(ligne, p, tok)
+        IF tok = '' THEN
+          valide = FALSE
+        ELSE
+          CNV_STR_REAL(tok, val)
+          IF UNINIT(val) THEN
+            valide = FALSE
+          ELSE
+            cib[i] = val
+          ENDIF
+        ENDIF
+      ENDFOR
+      IF NOT valide THEN
+        WRITE fich (ident, ' ERR 1 SYNTAXE : MOVJ a1 a2 a3 a4 a5 a6', CHR(LF_C))
+      ELSE
+        bouger
+        IF err_code = 0 THEN
+          repondre_ok
+        ENDIF
+      ENDIF
+    CASE(3):
+      jeton(ligne, p, tok)
+      CNV_STR_INT(tok, axe)
+      jeton(ligne, p, tok)
+      IF tok = '' THEN
+        valide = FALSE
+      ELSE
+        CNV_STR_REAL(tok, val)
+        valide = NOT UNINIT(val)
+      ENDIF
+      IF UNINIT(axe) OR NOT valide THEN
+        WRITE fich (ident, ' ERR 1 SYNTAXE : JREL axe delta', CHR(LF_C))
+      ELSE
+        IF (axe < 1) OR (axe > 6) THEN
+          WRITE fich (ident, ' ERR 2 AXE INVALIDE', CHR(LF_C))
+        ELSE
+          lire_pos
+          FOR i = 1 TO 6 DO
+            cib[i] = ang[i]
+          ENDFOR
+          cib[axe] = cib[axe] + val
+          bouger
+          IF err_code = 0 THEN
+            repondre_ok
+          ENDIF
+        ENDIF
+      ENDIF
+    CASE(4):
+      WRITE fich (ident, ' OK BYE', CHR(LF_C))
+      ouvert = FALSE
+    CASE(5):
+      WRITE fich (ident, ' OK STOP', CHR(LF_C))
+      ouvert = FALSE
+      arret = TRUE
+    ELSE:
+      WRITE fich (ident, ' ERR 1 COMMANDE INCONNUE', CHR(LF_C))
+  ENDSELECT
+  IF err_code = 3 THEN
+    WRITE fich (ident, ' ERR 3 HORS LIMITES J', axe::1, CHR(LF_C))
+  ENDIF
+  IF err_code = 4 THEN
+    WRITE fich (ident, ' ERR 4 REGISTRE PR[1]', CHR(LF_C))
+  ENDIF
+  err_code = 0
+END traiter
+
+BEGIN
+  SET_FILE_ATR(fich, ATR_IA)
+  SET_VAR(entree, '*SYSTEM*', '$HOSTS_CFG[3].$SERVER_PORT', 59002, statut)
+  FOR i = 1 TO 6 DO
+    bmin[i] = $PARAM_GROUP[1].$LOWERLIMS[i]
+    bmax[i] = $PARAM_GROUP[1].$UPPERLIMS[i]
+    WRITE('J', i::1, ' : ', bmin[i]::8::1, ' a ', bmax[i]::8::1, CR)
+  ENDFOR
+  err_code = 0
+  arret = FALSE
+  WHILE NOT arret DO
+    WRITE('Attente client sur S3: 59002', CR)
+    MSG_CONNECT('S3:', statut)
+    IF statut <> 0 THEN
+      WRITE('MSG_CONNECT erreur ', statut, CR)
+      MSG_DISCO('S3:', statut)
+      DELAY 2000
+    ELSE
+      OPEN FILE fich ('RW', 'S3:')
+      statut = IO_STATUS(fich)
+      IF statut <> 0 THEN
+        WRITE('OPEN FILE erreur ', statut, CR)
+      ELSE
+        WRITE('Client connecte', CR)
+        ouvert = TRUE
+        ligne = ''
+        WHILE ouvert DO
+          READ fich (c::1)
+          statut = IO_STATUS(fich)
+          IF statut <> 0 THEN
+            WRITE('Connexion fermee, statut ', statut, CR)
+            ouvert = FALSE
+          ELSE
+            IF (c = CHR(LF_C)) OR (c = '') THEN
+              IF ligne <> '' THEN
+                traiter
+              ENDIF
+              ligne = ''
+            ELSE
+              IF (c <> CHR(CR_C)) AND (STR_LEN(ligne) < 120) THEN
+                ligne = ligne + c
+              ENDIF
+            ENDIF
+          ENDIF
+        ENDWHILE
+        CLOSE FILE fich
+      ENDIF
+      MSG_DISCO('S3:', statut)
+      WRITE('Client deconnecte', CR)
+    ENDIF
+  ENDWHILE
+  WRITE('Serveur arrete', CR)
+END srv_move
