@@ -1,0 +1,1528 @@
+[
+  {
+    "id": "tab_robot",
+    "type": "tab",
+    "label": "Etape 5 - Supervision robot",
+    "info": "Commande (S3:, port 59002) et mesures (S4:, port 59003) du serveur KAREL.\nPour passer de ROBOGUIDE au robot reel : changer l'adresse IP dans le tableau de bord (valeur par defaut dans le noeud 'Initialisation')."
+  },
+  {
+    "id": "ui_base",
+    "type": "ui-base",
+    "name": "Robot",
+    "path": "/dashboard",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "navigationStyle": "none",
+    "titleBarStyle": "default"
+  },
+  {
+    "id": "ui_theme",
+    "type": "ui-theme",
+    "name": "Theme robot",
+    "colors": {
+      "surface": "#1565c0",
+      "primary": "#1565c0",
+      "bgPage": "#eeeeee",
+      "groupBg": "#ffffff",
+      "groupOutline": "#cccccc"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "4px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "ui_page",
+    "type": "ui-page",
+    "name": "Robot FANUC ER-4iA",
+    "ui": "ui_base",
+    "path": "/robot",
+    "icon": "robot-industrial",
+    "layout": "grid",
+    "theme": "ui_theme",
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "g_conn",
+    "type": "ui-group",
+    "name": "Connexion",
+    "page": "ui_page",
+    "width": "4",
+    "height": "1",
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "g_cmd",
+    "type": "ui-group",
+    "name": "Commandes",
+    "page": "ui_page",
+    "width": "4",
+    "height": "1",
+    "order": 2,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "g_rep",
+    "type": "ui-group",
+    "name": "Reponses du robot",
+    "page": "ui_page",
+    "width": "4",
+    "height": "1",
+    "order": 3,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "g_mes",
+    "type": "ui-group",
+    "name": "Mesures (S4:, toutes les 100 ms)",
+    "page": "ui_page",
+    "width": "12",
+    "height": "1",
+    "order": 4,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "init",
+    "type": "inject",
+    "z": "tab_robot",
+    "name": "Initialisation",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "0.5",
+    "topic": "",
+    "payload": "127.0.0.1",
+    "payloadType": "str",
+    "x": 110,
+    "y": 60,
+    "wires": [
+      [
+        "f_init"
+      ]
+    ]
+  },
+  {
+    "id": "f_init",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Valeurs par defaut",
+    "func": "// Adresse par defaut : 127.0.0.1 pour ROBOGUIDE, IP du controleur pour le robot reel\nflow.set('ip', msg.payload);\nflow.set('id', 0);\nflow.set('vit', 20);\nflow.set('axe', 1);\nflow.set('delta', 5);\nflow.set('envois', {});\nflow.set('journal', []);\nreturn [msg, {payload: 't_pc;n;t_robot;j1;j2;j3;j4;j5;j6;x;y;z;w;p;r\\n'},\n        {payload: 1}, {payload: 5}, {payload: 20}];",
+    "outputs": 5,
+    "x": 300,
+    "y": 60,
+    "wires": [
+      [
+        "w_ip"
+      ],
+      [
+        "lo_csv"
+      ],
+      [
+        "w_axe"
+      ],
+      [
+        "w_delta"
+      ],
+      [
+        "w_vit"
+      ]
+    ]
+  },
+  {
+    "id": "w_ip",
+    "type": "ui-text-input",
+    "z": "tab_robot",
+    "group": "g_conn",
+    "name": "IP robot",
+    "label": "Adresse IP du robot",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "topic": "ip",
+    "topicType": "str",
+    "mode": "text",
+    "tooltip": "",
+    "delay": 300,
+    "passthru": false,
+    "sendOnDelay": false,
+    "sendOnBlur": true,
+    "sendOnEnter": true,
+    "className": "",
+    "clearable": false,
+    "sendOnClear": false,
+    "icon": "",
+    "iconPosition": "left",
+    "iconInnerPosition": "inside",
+    "x": 540,
+    "y": 60,
+    "wires": [
+      [
+        "f_ip"
+      ]
+    ]
+  },
+  {
+    "id": "f_ip",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Memoriser IP",
+    "func": "flow.set('ip', String(msg.payload).trim());\nreturn null;",
+    "outputs": 1,
+    "x": 780,
+    "y": 60,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "b_con",
+    "type": "ui-button",
+    "z": "tab_robot",
+    "group": "g_conn",
+    "name": "Connecter",
+    "label": "Connecter",
+    "order": 2,
+    "width": "0",
+    "height": "0",
+    "emulateClick": false,
+    "tooltip": "",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "lan-connect",
+    "iconPosition": "left",
+    "payload": "",
+    "payloadType": "str",
+    "topic": "connect",
+    "topicType": "str",
+    "buttonColor": "green",
+    "textColor": "",
+    "iconColor": "",
+    "enableClick": true,
+    "enablePointerdown": false,
+    "pointerdownPayload": "",
+    "pointerdownPayloadType": "str",
+    "enablePointerup": false,
+    "pointerupPayload": "",
+    "pointerupPayloadType": "str",
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "f_con"
+      ]
+    ]
+  },
+  {
+    "id": "f_con",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Connexion",
+    "func": "// 1) POS ouvre la connexion de commande et donne la position initiale\n// 2) un message vide ouvre la connexion de mesures (le robot envoie seul ensuite)\nconst ip = flow.get('ip');\nreturn [{payload: 'POS'}, {payload: '', host: ip, port: 59003}];",
+    "outputs": 2,
+    "x": 780,
+    "y": 120,
+    "wires": [
+      [
+        "f_num"
+      ],
+      [
+        "tcp_mes"
+      ]
+    ]
+  },
+  {
+    "id": "t_cmd_st",
+    "type": "status",
+    "z": "tab_robot",
+    "name": "Etat commande",
+    "scope": [
+      "tcp_cmd"
+    ],
+    "x": 1260,
+    "y": 500,
+    "wires": [
+      [
+        "f_st_cmd"
+      ]
+    ]
+  },
+  {
+    "id": "f_st_cmd",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Texte etat commande",
+    "func": "const f = msg.status.fill;\nmsg.payload = f === 'green' ? 'connectee' : (f === 'red' ? 'ERREUR (robot injoignable ?)' : 'deconnectee');\nreturn msg;",
+    "outputs": 1,
+    "x": 1500,
+    "y": 500,
+    "wires": [
+      [
+        "w_st_cmd"
+      ]
+    ]
+  },
+  {
+    "id": "w_st_cmd",
+    "type": "ui-text",
+    "z": "tab_robot",
+    "group": "g_conn",
+    "order": 3,
+    "width": "0",
+    "height": "0",
+    "name": "Etat commande",
+    "label": "Commande (59002)",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#717171",
+    "wrapText": false,
+    "className": "",
+    "value": "payload",
+    "valueType": "msg",
+    "x": 1760,
+    "y": 500,
+    "wires": []
+  },
+  {
+    "id": "w_st_mes",
+    "type": "ui-text",
+    "z": "tab_robot",
+    "group": "g_conn",
+    "order": 4,
+    "width": "0",
+    "height": "0",
+    "name": "Etat mesures",
+    "label": "Mesures (59003)",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#717171",
+    "wrapText": false,
+    "className": "",
+    "value": "payload",
+    "valueType": "msg",
+    "x": 1540,
+    "y": 1100,
+    "wires": []
+  },
+  {
+    "id": "w_axe",
+    "type": "ui-dropdown",
+    "z": "tab_robot",
+    "group": "g_cmd",
+    "name": "Axe",
+    "label": "Axe",
+    "tooltip": "",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "passthru": false,
+    "multiple": false,
+    "chips": false,
+    "clearable": false,
+    "options": [
+      {
+        "label": "J1",
+        "value": 1,
+        "type": "num"
+      },
+      {
+        "label": "J2",
+        "value": 2,
+        "type": "num"
+      },
+      {
+        "label": "J3",
+        "value": 3,
+        "type": "num"
+      },
+      {
+        "label": "J4",
+        "value": 4,
+        "type": "num"
+      },
+      {
+        "label": "J5",
+        "value": 5,
+        "type": "num"
+      },
+      {
+        "label": "J6",
+        "value": 6,
+        "type": "num"
+      }
+    ],
+    "payload": "",
+    "topic": "axe",
+    "topicType": "str",
+    "className": "",
+    "typeIsComboBox": true,
+    "msgTrigger": "onChange",
+    "x": 540,
+    "y": 200,
+    "wires": [
+      [
+        "f_axe"
+      ]
+    ]
+  },
+  {
+    "id": "f_axe",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Memoriser axe",
+    "func": "flow.set('axe', Number(msg.payload));\nreturn null;",
+    "outputs": 1,
+    "x": 780,
+    "y": 200,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_delta",
+    "type": "ui-slider",
+    "z": "tab_robot",
+    "group": "g_cmd",
+    "name": "Consigne",
+    "label": "Deplacement relatif (deg)",
+    "tooltip": "",
+    "order": 2,
+    "width": "0",
+    "height": "0",
+    "passthru": false,
+    "outs": "end",
+    "topic": "delta",
+    "topicType": "str",
+    "thumbLabel": "always",
+    "showTicks": "always",
+    "min": -45,
+    "max": 45,
+    "step": 1,
+    "className": "",
+    "iconPrepend": "",
+    "iconAppend": "",
+    "color": "",
+    "colorTrack": "",
+    "colorThumb": "",
+    "showTextField": true,
+    "x": 540,
+    "y": 260,
+    "wires": [
+      [
+        "f_delta"
+      ]
+    ]
+  },
+  {
+    "id": "f_delta",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Memoriser consigne",
+    "func": "flow.set('delta', Number(msg.payload));\nreturn null;",
+    "outputs": 1,
+    "x": 780,
+    "y": 260,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "b_jrel",
+    "type": "ui-button",
+    "z": "tab_robot",
+    "group": "g_cmd",
+    "name": "Deplacer",
+    "label": "Deplacer l'axe (JREL)",
+    "order": 3,
+    "width": "0",
+    "height": "0",
+    "emulateClick": false,
+    "tooltip": "",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "axis-arrow",
+    "iconPosition": "left",
+    "payload": "",
+    "payloadType": "str",
+    "topic": "jrel",
+    "topicType": "str",
+    "buttonColor": "",
+    "textColor": "",
+    "iconColor": "",
+    "enableClick": true,
+    "enablePointerdown": false,
+    "pointerdownPayload": "",
+    "pointerdownPayloadType": "str",
+    "enablePointerup": false,
+    "pointerupPayload": "",
+    "pointerupPayloadType": "str",
+    "x": 540,
+    "y": 320,
+    "wires": [
+      [
+        "f_jrel"
+      ]
+    ]
+  },
+  {
+    "id": "f_jrel",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "JREL axe delta",
+    "func": "msg.payload = 'JREL ' + flow.get('axe') + ' ' + flow.get('delta');\nreturn msg;",
+    "outputs": 1,
+    "x": 780,
+    "y": 320,
+    "wires": [
+      [
+        "f_num"
+      ]
+    ]
+  },
+  {
+    "id": "w_vit",
+    "type": "ui-slider",
+    "z": "tab_robot",
+    "group": "g_cmd",
+    "name": "Vitesse",
+    "label": "Vitesse (%)",
+    "tooltip": "",
+    "order": 4,
+    "width": "0",
+    "height": "0",
+    "passthru": false,
+    "outs": "end",
+    "topic": "vit",
+    "topicType": "str",
+    "thumbLabel": "always",
+    "showTicks": "never",
+    "min": 1,
+    "max": 100,
+    "step": 1,
+    "className": "",
+    "iconPrepend": "",
+    "iconAppend": "",
+    "color": "",
+    "colorTrack": "",
+    "colorThumb": "",
+    "showTextField": true,
+    "x": 540,
+    "y": 380,
+    "wires": [
+      [
+        "f_vit"
+      ]
+    ]
+  },
+  {
+    "id": "f_vit",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "SPEED pct",
+    "func": "flow.set('vit', Number(msg.payload));\nmsg.payload = 'SPEED ' + flow.get('vit');\nreturn msg;",
+    "outputs": 1,
+    "x": 780,
+    "y": 380,
+    "wires": [
+      [
+        "f_num"
+      ]
+    ]
+  },
+  {
+    "id": "b_pos",
+    "type": "ui-button",
+    "z": "tab_robot",
+    "group": "g_cmd",
+    "name": "Lire la position",
+    "label": "Lire la position",
+    "order": 5,
+    "width": "0",
+    "height": "0",
+    "emulateClick": false,
+    "tooltip": "",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "crosshairs-gps",
+    "iconPosition": "left",
+    "payload": "",
+    "payloadType": "str",
+    "topic": "b_pos",
+    "topicType": "str",
+    "buttonColor": "",
+    "textColor": "",
+    "iconColor": "",
+    "enableClick": true,
+    "enablePointerdown": false,
+    "pointerdownPayload": "",
+    "pointerdownPayloadType": "str",
+    "enablePointerup": false,
+    "pointerupPayload": "",
+    "pointerupPayloadType": "str",
+    "x": 540,
+    "y": 440,
+    "wires": [
+      [
+        "f_b_pos"
+      ]
+    ]
+  },
+  {
+    "id": "f_b_pos",
+    "type": "change",
+    "z": "tab_robot",
+    "name": "POS",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "POS",
+        "tot": "str"
+      }
+    ],
+    "x": 780,
+    "y": 440,
+    "wires": [
+      [
+        "f_num"
+      ]
+    ]
+  },
+  {
+    "id": "b_repos",
+    "type": "ui-button",
+    "z": "tab_robot",
+    "group": "g_cmd",
+    "name": "Retour au repos",
+    "label": "Retour au repos",
+    "order": 6,
+    "width": "0",
+    "height": "0",
+    "emulateClick": false,
+    "tooltip": "",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "home",
+    "iconPosition": "left",
+    "payload": "",
+    "payloadType": "str",
+    "topic": "b_repos",
+    "topicType": "str",
+    "buttonColor": "",
+    "textColor": "",
+    "iconColor": "",
+    "enableClick": true,
+    "enablePointerdown": false,
+    "pointerdownPayload": "",
+    "pointerdownPayloadType": "str",
+    "enablePointerup": false,
+    "pointerupPayload": "",
+    "pointerupPayloadType": "str",
+    "x": 540,
+    "y": 500,
+    "wires": [
+      [
+        "f_b_repos"
+      ]
+    ]
+  },
+  {
+    "id": "f_b_repos",
+    "type": "change",
+    "z": "tab_robot",
+    "name": "MOVJ 0 0 0 0 -90 0",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "MOVJ 0 0 0 0 -90 0",
+        "tot": "str"
+      }
+    ],
+    "x": 780,
+    "y": 500,
+    "wires": [
+      [
+        "f_num"
+      ]
+    ]
+  },
+  {
+    "id": "b_bye",
+    "type": "ui-button",
+    "z": "tab_robot",
+    "group": "g_cmd",
+    "name": "Fin (BYE)",
+    "label": "Fin (BYE)",
+    "order": 7,
+    "width": "0",
+    "height": "0",
+    "emulateClick": false,
+    "tooltip": "",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "lan-disconnect",
+    "iconPosition": "left",
+    "payload": "",
+    "payloadType": "str",
+    "topic": "b_bye",
+    "topicType": "str",
+    "buttonColor": "red",
+    "textColor": "",
+    "iconColor": "",
+    "enableClick": true,
+    "enablePointerdown": false,
+    "pointerdownPayload": "",
+    "pointerdownPayloadType": "str",
+    "enablePointerup": false,
+    "pointerupPayload": "",
+    "pointerupPayloadType": "str",
+    "x": 540,
+    "y": 560,
+    "wires": [
+      [
+        "f_b_bye"
+      ]
+    ]
+  },
+  {
+    "id": "f_b_bye",
+    "type": "change",
+    "z": "tab_robot",
+    "name": "BYE",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "BYE",
+        "tot": "str"
+      }
+    ],
+    "x": 780,
+    "y": 560,
+    "wires": [
+      [
+        "f_num"
+      ]
+    ]
+  },
+  {
+    "id": "f_num",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Numeroter et envoyer",
+    "func": "// Chaque requete recoit un numero ; la reponse du robot le reprend.\nconst id = flow.get('id') + 1;\nflow.set('id', id);\nconst envois = flow.get('envois');\nenvois[id] = {cmd: msg.payload, t0: Date.now()};\nflow.set('envois', envois);\nreturn [{payload: id + ' ' + msg.payload + '\\n', host: flow.get('ip'), port: 59002},\n        {payload: 'attente', id: id}];",
+    "outputs": 2,
+    "x": 1020,
+    "y": 380,
+    "wires": [
+      [
+        "tcp_cmd"
+      ],
+      [
+        "tr_rep"
+      ]
+    ]
+  },
+  {
+    "id": "tcp_cmd",
+    "type": "tcp request",
+    "z": "tab_robot",
+    "name": "Robot S3: 59002",
+    "server": "",
+    "port": "",
+    "out": "sit",
+    "ret": "string",
+    "splitc": " ",
+    "newline": "\\n",
+    "trim": false,
+    "tls": "",
+    "x": 1260,
+    "y": 340,
+    "wires": [
+      [
+        "f_rep"
+      ]
+    ]
+  },
+  {
+    "id": "tr_rep",
+    "type": "trigger",
+    "z": "tab_robot",
+    "name": "Pas de reponse en 30 s ?",
+    "op1": "",
+    "op2": "Aucune reponse du robot depuis 30 s : programme en pause, alarme ou homme mort relache ?",
+    "op1type": "nul",
+    "op2type": "str",
+    "duration": "30",
+    "extend": false,
+    "overrideDelay": false,
+    "units": "s",
+    "reset": "",
+    "bytopic": "all",
+    "topic": "topic",
+    "outputs": 1,
+    "x": 1260,
+    "y": 420,
+    "wires": [
+      [
+        "w_notif"
+      ]
+    ]
+  },
+  {
+    "id": "f_rep",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Analyser la reponse (Q32)",
+    "func": "// '<id> OK v1 ... v6'  ou  '<id> ERR code texte'  ->  objet\nfunction analyserReponse(ligne) {\n    const c = ligne.trim().split(/\\s+/);\n    const r = {id: Number(c[0]), statut: c[1] || '?', texte: ligne.trim()};\n    if (r.statut === 'OK') {\n        const v = c.slice(2).map(Number);\n        if (v.length === 6 && v.every(x => !isNaN(x))) r.angles = v;\n    } else if (r.statut === 'ERR') {\n        r.code = Number(c[2]);\n        r.message = c.slice(3).join(' ');\n    }\n    return r;\n}\nconst r = analyserReponse(String(msg.payload));\nconst envois = flow.get('envois');\nconst e = envois[r.id] || {cmd: '?', t0: Date.now()};\ndelete envois[r.id];\nflow.set('envois', envois);\nconst duree = Date.now() - e.t0;\nconst journal = flow.get('journal');\njournal.unshift({heure: new Date().toLocaleTimeString('fr-FR'), id: r.id, envoi: e.cmd,\n                 reponse: r.texte, duree_ms: duree});\nif (journal.length > 15) journal.pop();\nflow.set('journal', journal);\nconst notif = r.statut === 'ERR' ? {payload: 'Refus du robot : ' + r.texte} : null;\nreturn [{payload: r.texte + '  (' + duree + ' ms)'}, notif, {payload: journal},\n        {reset: true}];",
+    "outputs": 4,
+    "x": 1500,
+    "y": 340,
+    "wires": [
+      [
+        "w_der"
+      ],
+      [
+        "w_notif"
+      ],
+      [
+        "w_journal"
+      ],
+      [
+        "tr_rep"
+      ]
+    ]
+  },
+  {
+    "id": "w_der",
+    "type": "ui-text",
+    "z": "tab_robot",
+    "group": "g_rep",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "name": "Derniere reponse",
+    "label": "Derniere reponse",
+    "format": "{{msg.payload}}",
+    "layout": "col-center",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#717171",
+    "wrapText": true,
+    "className": "",
+    "value": "payload",
+    "valueType": "msg",
+    "x": 1760,
+    "y": 260,
+    "wires": []
+  },
+  {
+    "id": "w_notif",
+    "type": "ui-notification",
+    "z": "tab_robot",
+    "ui": "ui_base",
+    "position": "top right",
+    "colorDefault": false,
+    "color": "#c62828",
+    "displayTime": "6",
+    "showCountdown": true,
+    "outputs": 1,
+    "allowDismiss": true,
+    "dismissText": "OK",
+    "raw": false,
+    "className": "",
+    "name": "Refus / alarme",
+    "x": 1760,
+    "y": 320,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_journal",
+    "type": "ui-table",
+    "z": "tab_robot",
+    "group": "g_rep",
+    "name": "Journal",
+    "label": "Journal",
+    "order": 2,
+    "width": "0",
+    "height": "0",
+    "maxrows": 8,
+    "passthru": false,
+    "autocols": false,
+    "showSearch": false,
+    "deselect": true,
+    "selectionType": "none",
+    "columns": [
+      {
+        "title": "Heure",
+        "key": "heure",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Envoi",
+        "key": "envoi",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Reponse",
+        "key": "reponse",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "ms",
+        "key": "duree_ms",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      }
+    ],
+    "mobileBreakpoint": "sm",
+    "mobileBreakpointType": "defaults",
+    "action": "replace",
+    "x": 1760,
+    "y": 380,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "catch",
+    "type": "catch",
+    "z": "tab_robot",
+    "name": "Erreurs TCP",
+    "scope": [
+      "tcp_cmd",
+      "tcp_mes"
+    ],
+    "uncaught": false,
+    "x": 1260,
+    "y": 580,
+    "wires": [
+      [
+        "f_err"
+      ]
+    ]
+  },
+  {
+    "id": "f_err",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Texte erreur",
+    "func": "msg.payload = 'Connexion impossible ou coupee : ' + (msg.error && msg.error.message || '') +\n              ' (SRV_MOVE lance ? balises S3/S4 STARTED ? adresse IP ?)';\nreturn msg;",
+    "outputs": 1,
+    "x": 1500,
+    "y": 580,
+    "wires": [
+      [
+        "w_notif"
+      ]
+    ]
+  },
+  {
+    "id": "tcp_mes",
+    "type": "tcp request",
+    "z": "tab_robot",
+    "name": "Robot S4: 59003",
+    "server": "",
+    "port": "",
+    "out": "sit",
+    "ret": "string",
+    "splitc": " ",
+    "newline": "\\n",
+    "trim": false,
+    "tls": "",
+    "x": 560,
+    "y": 720,
+    "wires": [
+      [
+        "f_mes"
+      ]
+    ]
+  },
+  {
+    "id": "f_mes",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Analyser la mesure (Q32)",
+    "func": "// 'MES n t j1..j6 x y z w p r'  ->  objet, puis points de graphique\nfunction analyserMesure(ligne) {\n    const c = ligne.trim().split(/\\s+/);\n    if (c.length !== 15 || c[0] !== 'MES') return null;\n    const v = c.slice(1).map(Number);\n    return {n: v[0], t: v[1], j: v.slice(2, 8), xyz: v.slice(8, 11), wpr: v.slice(11, 14)};\n}\nconst m = analyserMesure(String(msg.payload));\nif (!m) return null;\nconst csv = [Date.now() / 1000, m.n, m.t, ...m.j, ...m.xyz, ...m.wpr].join(';') + '\\n';\nreturn [{payload: m}, {payload: csv}, {payload: 'ok'}];",
+    "outputs": 3,
+    "x": 800,
+    "y": 720,
+    "wires": [
+      [
+        "lim"
+      ],
+      [
+        "fichier"
+      ],
+      [
+        "tr_mes"
+      ]
+    ]
+  },
+  {
+    "id": "lim",
+    "type": "delay",
+    "z": "tab_robot",
+    "name": "5 affichages/s",
+    "pauseType": "rate",
+    "timeout": "5",
+    "timeoutUnits": "seconds",
+    "rate": "5",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "5",
+    "randomUnits": "seconds",
+    "drop": true,
+    "allowrate": false,
+    "outputs": 1,
+    "x": 1060,
+    "y": 680,
+    "wires": [
+      [
+        "f_aff"
+      ]
+    ]
+  },
+  {
+    "id": "f_aff",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Jauges et graphique",
+    "func": "const m = msg.payload;\nconst jauges = m.j.map(v => ({payload: Math.round(v * 10) / 10}));\nconst points = m.j.map((v, i) => ({topic: 'J' + (i + 1), payload: v}));\nconst xyz = {payload: 'x ' + m.xyz[0].toFixed(1) + '   y ' + m.xyz[1].toFixed(1) +\n             '   z ' + m.xyz[2].toFixed(1) + ' mm   (mesure n ' + m.n + ')'};\nreturn [...jauges, points, xyz];",
+    "outputs": 8,
+    "x": 1300,
+    "y": 720,
+    "wires": [
+      [
+        "w_g1"
+      ],
+      [
+        "w_g2"
+      ],
+      [
+        "w_g3"
+      ],
+      [
+        "w_g4"
+      ],
+      [
+        "w_g5"
+      ],
+      [
+        "w_g6"
+      ],
+      [
+        "w_chart"
+      ],
+      [
+        "w_xyz"
+      ]
+    ]
+  },
+  {
+    "id": "w_g1",
+    "type": "ui-gauge",
+    "z": "tab_robot",
+    "name": "J1",
+    "group": "g_mes",
+    "order": 1,
+    "value": "payload",
+    "valueType": "msg",
+    "width": "2",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "title": "J1",
+    "alwaysShowTitle": false,
+    "floatingTitlePosition": "top-left",
+    "units": "deg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "-170",
+        "color": "#1565c0"
+      }
+    ],
+    "min": -170,
+    "max": 170,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1540,
+    "y": 680,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_g2",
+    "type": "ui-gauge",
+    "z": "tab_robot",
+    "name": "J2",
+    "group": "g_mes",
+    "order": 2,
+    "value": "payload",
+    "valueType": "msg",
+    "width": "2",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "title": "J2",
+    "alwaysShowTitle": false,
+    "floatingTitlePosition": "top-left",
+    "units": "deg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "-110",
+        "color": "#1565c0"
+      }
+    ],
+    "min": -110,
+    "max": 110,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1540,
+    "y": 728,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_g3",
+    "type": "ui-gauge",
+    "z": "tab_robot",
+    "name": "J3",
+    "group": "g_mes",
+    "order": 3,
+    "value": "payload",
+    "valueType": "msg",
+    "width": "2",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "title": "J3",
+    "alwaysShowTitle": false,
+    "floatingTitlePosition": "top-left",
+    "units": "deg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "-180",
+        "color": "#1565c0"
+      }
+    ],
+    "min": -180,
+    "max": 180,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1540,
+    "y": 776,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_g4",
+    "type": "ui-gauge",
+    "z": "tab_robot",
+    "name": "J4",
+    "group": "g_mes",
+    "order": 4,
+    "value": "payload",
+    "valueType": "msg",
+    "width": "2",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "title": "J4",
+    "alwaysShowTitle": false,
+    "floatingTitlePosition": "top-left",
+    "units": "deg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "-190",
+        "color": "#1565c0"
+      }
+    ],
+    "min": -190,
+    "max": 190,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1540,
+    "y": 824,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_g5",
+    "type": "ui-gauge",
+    "z": "tab_robot",
+    "name": "J5",
+    "group": "g_mes",
+    "order": 5,
+    "value": "payload",
+    "valueType": "msg",
+    "width": "2",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "title": "J5",
+    "alwaysShowTitle": false,
+    "floatingTitlePosition": "top-left",
+    "units": "deg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "-120",
+        "color": "#1565c0"
+      }
+    ],
+    "min": -120,
+    "max": 120,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1540,
+    "y": 872,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_g6",
+    "type": "ui-gauge",
+    "z": "tab_robot",
+    "name": "J6",
+    "group": "g_mes",
+    "order": 6,
+    "value": "payload",
+    "valueType": "msg",
+    "width": "2",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "title": "J6",
+    "alwaysShowTitle": false,
+    "floatingTitlePosition": "top-left",
+    "units": "deg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "-360",
+        "color": "#1565c0"
+      }
+    ],
+    "min": -360,
+    "max": 360,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 1540,
+    "y": 920,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_chart",
+    "type": "ui-chart",
+    "z": "tab_robot",
+    "group": "g_mes",
+    "name": "Positions",
+    "label": "Positions articulaires (deg)",
+    "order": 7,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "",
+    "xAxisFormatType": "auto",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "deg",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
+    "ymin": "",
+    "ymax": "",
+    "bins": 10,
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "false",
+    "pointRadius": 4,
+    "showLegend": true,
+    "removeOlder": "1",
+    "removeOlderUnit": "60",
+    "removeOlderPoints": "",
+    "colors": [
+      "#0095ff",
+      "#ff0000",
+      "#ff7f0e",
+      "#2ca02c",
+      "#a347e1",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
+    "textColor": [
+      "#666666"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#e5e5e5"
+    ],
+    "gridColorDefault": true,
+    "width": "12",
+    "height": "6",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1540,
+    "y": 980,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "w_xyz",
+    "type": "ui-text",
+    "z": "tab_robot",
+    "group": "g_mes",
+    "order": 8,
+    "width": "12",
+    "height": "1",
+    "name": "Position cartesienne",
+    "label": "Outil",
+    "format": "{{msg.payload}}",
+    "layout": "row-left",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#717171",
+    "wrapText": false,
+    "className": "",
+    "value": "payload",
+    "valueType": "msg",
+    "x": 1540,
+    "y": 1040,
+    "wires": []
+  },
+  {
+    "id": "fichier",
+    "type": "file",
+    "z": "tab_robot",
+    "name": "mesures_nodered.csv",
+    "filename": "C:\\TP_sockets\\nodered\\mesures_nodered.csv",
+    "filenameType": "str",
+    "appendNewline": false,
+    "createDir": true,
+    "overwriteFile": "false",
+    "encoding": "none",
+    "x": 1060,
+    "y": 760,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "tr_mes",
+    "type": "trigger",
+    "z": "tab_robot",
+    "name": "Mesures interrompues ?",
+    "op1": "recues",
+    "op2": "interrompues",
+    "op1type": "str",
+    "op2type": "str",
+    "duration": "2",
+    "extend": true,
+    "overrideDelay": false,
+    "units": "s",
+    "reset": "",
+    "bytopic": "all",
+    "topic": "topic",
+    "outputs": 1,
+    "x": 1060,
+    "y": 840,
+    "wires": [
+      [
+        "f_mes_etat"
+      ]
+    ]
+  },
+  {
+    "id": "f_mes_etat",
+    "type": "function",
+    "z": "tab_robot",
+    "name": "Etat mesures",
+    "func": "// la premiere mesure envoie 'recues', 2 s sans mesure envoient 'interrompues'\nif (msg.payload === 'interrompues') {\n    return [{payload: 'INTERROMPUES (cliquer sur Connecter)'},\n            {payload: 'Plus de mesures depuis 2 s : SRV_MES arrete ou connexion coupee.'}];\n}\nreturn [{payload: 'recues'}, null];",
+    "outputs": 2,
+    "x": 1300,
+    "y": 840,
+    "wires": [
+      [
+        "w_st_mes"
+      ],
+      [
+        "w_notif"
+      ]
+    ]
+  },
+  {
+    "id": "lo_csv",
+    "type": "link out",
+    "z": "tab_robot",
+    "name": "en-tete CSV",
+    "mode": "link",
+    "links": [
+      "li_csv"
+    ],
+    "x": 300,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "li_csv",
+    "type": "link in",
+    "z": "tab_robot",
+    "name": "en-tete CSV",
+    "links": [
+      "lo_csv"
+    ],
+    "x": 800,
+    "y": 780,
+    "wires": [
+      [
+        "fichier"
+      ]
+    ]
+  },
+  {
+    "id": "c0",
+    "type": "comment",
+    "z": "tab_robot",
+    "name": "1. Connexion et valeurs par defaut",
+    "info": "",
+    "x": 232.4,
+    "y": 20,
+    "wires": []
+  },
+  {
+    "id": "c1",
+    "type": "comment",
+    "z": "tab_robot",
+    "name": "2. Commandes : S3:, port 59002 (tcp request, connexion gardee ouverte, decoupe sur \\n)",
+    "info": "",
+    "x": 1429.6,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "c2",
+    "type": "comment",
+    "z": "tab_robot",
+    "name": "3. Mesures : S4:, port 59003 (jauges, graphique, CSV, surveillance)",
+    "info": "",
+    "x": 681.2,
+    "y": 640,
+    "wires": []
+  }
+]

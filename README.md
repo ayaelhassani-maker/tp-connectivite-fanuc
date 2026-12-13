@@ -4,21 +4,29 @@
 **Module :** Connectivité industrielle, L. Nehaoua, Université d'Évry Paris-Saclay  
 **Date :** décembre 2026
 
-Ce dépôt réunit les programmes, les mesures et la vidéo de démonstration du TP.
+Ce dépôt réunit les programmes, les mesures, le flux Node-RED, les vidéos de démonstration et le guide technique du TP.
+
+**Guide complet (166 pages) :** [`Guide_TP_Connectivite_FANUC.pdf`](Guide_TP_Connectivite_FANUC.pdf)
+
+| Membre du binôme | Rôle |
+|---|---|
+| Aya EL HASSANI | Mise en œuvre et essais : programmes, ROBOGUIDE, KAREL, IHM, Node-RED, séance sur le robot réel, captures et vidéos |
+| Doha EL OURAGLI | Rédaction du guide |
 
 - **Section 1 :** communication par sockets (TCP et UDP, en C puis en Python), jusqu'à un chat avec acquittement applicatif.
 - **Section 2 :** pilotage d'un robot **FANUC ER-4iA** (contrôleur R-30iB Mate Plus) par socket TCP. Le côté robot est écrit en KAREL, avec l'option *User Socket Messaging*. Les programmes ont été mis au point sous ROBOGUIDE V9.10.
 
 ---
 
-## Vidéo de démonstration
+## Vidéos de démonstration
 
-La vidéo se trouve dans la page **Releases** du dépôt (`demo_ihm_robot.mp4`, 1 min 18 s). Elle montre, sous ROBOGUIDE :
+Les vidéos sont dans la page **Releases** du dépôt.
 
-- le pilotage des 6 axes depuis l'IHM Tkinter, avec un seul message `MOVJ` pour les 6 consignes ;
-- la position mesurée, affichée en direct ;
-- le changement de vitesse ;
-- le refus d'une consigne hors limites, sans aucun mouvement.
+| Vidéo | Release | Contenu |
+|---|---|---|
+| `demo_ihm_robot.mp4` | v1.0 | Simulation ROBOGUIDE : pilotage des 6 axes depuis l'IHM Tkinter, position mesurée en direct, vitesse, refus d'une consigne hors limites |
+| `demo_nodered.mp4` | v1.1 | Simulation ROBOGUIDE : tableau de bord Node-RED (commandes, journal, jauges, courbe des axes, alertes) |
+| `demo_robot_reel.mp4` | v1.1 | Robot ER-4iA réel de la station, piloté depuis le PC par le câble Ethernet |
 
 ---
 
@@ -27,11 +35,11 @@ La vidéo se trouve dans la page **Releases** du dépôt (`demo_ihm_robot.mp4`, 
 ```mermaid
 flowchart LR
     subgraph PC
-        IHM["ihm_robot.py (Tkinter)<br/>client_move.py"]
+        IHM["ihm_robot.py (Tkinter)<br/>client_move.py<br/>Node-RED"]
         REC["rec_mes.py<br/>(CSV)"]
         SRVPC["echo_serveur.py<br/>port 5000"]
     end
-    subgraph Robot["Contrôleur FANUC (ROBOGUIDE)"]
+    subgraph Robot["Contrôleur FANUC (ROBOGUIDE ou station réelle)"]
         MOVE["SRV_MOVE (KAREL)<br/>balise S3: port 59002"]
         MES["SRV_MES (KAREL)<br/>balise S4: port 59003"]
         CLI["CLI_ETAT (KAREL)<br/>balise C2:"]
@@ -91,6 +99,8 @@ section2_robot/
   python/     client_robot.py (écho), client_move.py (commande en ligne),
               rec_mes.py (enregistrement des mesures), ihm_robot.py (IHM graphique)
   mesures/    fichiers CSV enregistrés sous ROBOGUIDE
+flux_robot.json                    flux Node-RED exporté (tableau de bord Dashboard 2.0)
+Guide_TP_Connectivite_FANUC.pdf    guide technique complet
 ```
 
 ## Mise en œuvre sous ROBOGUIDE
@@ -107,6 +117,17 @@ section2_robot/
    python client_move.py 127.0.0.1      # client en ligne de commande
    python rec_mes.py 127.0.0.1          # enregistrement des mesures en CSV
    ```
+
+## Supervision avec Node-RED
+
+1. Installer Node.js (LTS), puis `npm install -g --unsafe-perm node-red` et lancer `node-red`.
+2. Dans l'éditeur (http://127.0.0.1:1880) : menu ☰ > *Gérer la palette* > *Installer* > `@flowfuse/node-red-dashboard`.
+3. Menu ☰ > *Importer* > `flux_robot.json` > *Importer*, puis *Déployer*.
+4. Tableau de bord : http://127.0.0.1:1880/dashboard/robot. Pour le robot réel, seule l'adresse IP change.
+
+## Passage au robot réel
+
+Les programmes compilés sous ROBOGUIDE ont été transférés sans modification sur le contrôleur R-30iB Mate Plus de la station, par FTP à travers le câble Ethernet du PC. Seule l'adresse IP change (`127.0.0.1` devient l'adresse du robot). Sur la station : ping de 2 ms en moyenne, requêtes sans mouvement en 12 à 24 ms, consigne hors limites refusée en 24 ms sans mouvement.
 
 ## Principaux résultats (simulation)
 
