@@ -7,11 +7,13 @@
 Ce dépôt réunit les programmes, les mesures, le flux Node-RED, les vidéos de démonstration et le guide technique du TP.
 
 **Guide complet (166 pages) :** [`Guide_TP_Connectivite_FANUC.pdf`](Guide_TP_Connectivite_FANUC.pdf)
+Membre du binôme | Partie technique | Partie rédaction |
+| --- | --- | --- |
+| Aya EL HASSANI | Programmes C et Python (partie II) et essais Wireshark ; ROBOGUIDE, configuration du contrôleur et programmes KAREL ; client Python et IHM Tkinter ; essais sur la station réelle ; captures et vidéos ; dépôt GitHub | Partie III : chapitres 9 à 14 et chapitre 16 (station réelle) |
+| Doha EL OURAGLI | Supervision Node-RED (flux, tableau de bord, détection des coupures, CSV) ; exploitation des mesures et comparaison simulation / station réelle ; README du dépôt | Avant-propos, parties I et II (chapitres 1 à 8), chapitre 15 (Node-RED), fiche de compétences, annexes et glossaire ; mise en forme et relecture |
 
-| Membre du binôme | Rôle |
-|---|---|
-| Aya EL HASSANI | Mise en œuvre et essais : programmes, ROBOGUIDE, KAREL, IHM, Node-RED, séance sur le robot réel, captures et vidéos |
-| Doha EL OURAGLI | Rédaction du guide |
+
+
 
 - **Section 1 :** communication par sockets (TCP et UDP, en C puis en Python), jusqu'à un chat avec acquittement applicatif.
 - **Section 2 :** pilotage d'un robot **FANUC ER-4iA** (contrôleur R-30iB Mate Plus) par socket TCP. Le côté robot est écrit en KAREL, avec l'option *User Socket Messaging*. Les programmes ont été mis au point sous ROBOGUIDE V9.10.
